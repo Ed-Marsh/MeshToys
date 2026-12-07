@@ -16,3 +16,5 @@ greeted.json.tmp
 meshtoys.toml
 zim/
 *.zim
+mail.db
+mail.db-journal

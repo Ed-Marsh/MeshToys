@@ -1,14 +1,26 @@
 """Tests for the mail/ package (run: python -m unittest tests.test_mail -v)."""
 
+import contextlib
+import io
 import os
 import sqlite3
 import tempfile
+import threading
+import time
+import types
 import unittest
+from unittest import mock
+
+from pubsub import pub
+
+import config
+import trek
 
 from mail import MailError
 from mail import resolve
 from mail.session import MailBox
 from mail.store import Store
+from tests.test_zork import import_bridge
 from trek.engine import pack
 
 
@@ -426,6 +438,136 @@ class DeliveryTests(BoxCase):
         box = self.box()
         self.sighting(box, BOB)
         self.assertEqual(self.texts(BOB), ["From EDMA: hi"])
+
+
+class BridgeMailTests(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.mb = import_bridge()
+        patch = mock.patch.object(self.mb, "TREK", trek.TrekGames(
+            os.path.join(self.tmp.name, "trek.json")))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(self.mb.set_mail_commands, False)
+
+    def cfg(self, **extra):
+        d = self.tmp.name
+        return types.SimpleNamespace(**{
+            "allow": None, "admin": [], "dm_only": False, "reply_gap": 0,
+            "session_idle_min": 30, "zork_max_chunks": None,
+            "zork_save_dir": os.path.join(d, "z"), "adventure_save_dir": os.path.join(d, "a"),
+            "wumpus_save_dir": os.path.join(d, "w"), "stats_file": os.path.join(d, "s.json"),
+            "lat": 0, "lon": 0, "near_km": 2, "announce": None, "announce_channel": 0,
+            "mail": True, "mail_file": self.path, "mail_delivery": "push",
+            "mail_push_max": 3, "mail_expiry_days": 7.0, "mail_max_per_node": 5,
+            "mail_send_interval": 0.0, **extra})
+
+    def bridge(self, **extra):
+        b = self.mb.Bridge(self.cfg(**extra))
+        if b.mail:
+            self.addCleanup(b.mail.close)
+        b.my_id, b.my_short = ME, "MTOY"
+        self.radio = []
+
+        def send_text(text, destinationId, wantAck):
+            self.radio.append((destinationId, text, wantAck))
+            return types.SimpleNamespace(id=len(self.radio))
+
+        b.iface = types.SimpleNamespace(nodes=node_list(), sendText=send_text)
+        self.replies = []
+        b.send = lambda dest, text: self.replies.append((dest, text))
+        b.node_name = lambda node: "X"
+        threading.Thread(target=b.worker, daemon=True).start()
+        return b
+
+    def say(self, b, sender, text, to=ME):
+        count = len(self.replies)
+        b.on_receive({"fromId": sender, "toId": to, "decoded": {"text": text}}, None)
+        deadline = time.time() + 2
+        while len(self.replies) == count and time.time() < deadline:
+            time.sleep(0.01)
+        return self.replies[-1][1] if len(self.replies) > count else None
+
+    def test_commands_exist_only_when_mail_is_on(self):
+        self.bridge()
+        for name in ("mail", "reply", "inbox"):
+            self.assertIn(name, self.mb.COMMANDS)
+        off = self.mb.Bridge(self.cfg(mail=False))
+        self.assertIsNone(off.mail)
+        for name in ("mail", "reply", "inbox"):
+            self.assertNotIn(name, self.mb.COMMANDS)
+
+    def test_mail_by_dm_only(self):
+        b = self.bridge()
+        self.assertEqual(self.say(b, ALICE, "/mail BOB hi"), "Queued for BOB (#1)")
+        self.assertIn("direct message", self.say(b, ALICE, "/mail BOB hi", to="^all"))
+        self.assertEqual(len(b.mail.store.queued()), 1)
+        self.assertEqual(self.say(b, BOB, "/inbox"), None)
+
+    def test_mail_works_inside_a_game_and_text_is_not_logged(self):
+        b = self.bridge()
+        self.say(b, ALICE, "/wumpus")
+        self.assertTrue(b.wumpus.in_session(ALICE))
+        with self.assertLogs("mesh_bridge", "INFO") as logs:
+            self.assertIn("Queued", self.say(b, ALICE, "/mail BOB secret plans"))
+        self.assertNotIn("secret", "\n".join(logs.output))
+        self.assertTrue(b.wumpus.in_session(ALICE))
+
+    def test_cancel_list_is_not_logged(self):
+        b = self.bridge()
+        self.say(b, ALICE, "/mail BOB secret plans")
+        del b.send                                  # the real send, which logs
+        b.iface.sendText = mock.Mock()
+        with self.assertLogs("mesh_bridge", "INFO") as logs:
+            b.on_receive({"fromId": ALICE, "toId": ME, "decoded": {"text": "/mail cancel"}}, None)
+            deadline = time.time() + 2
+            while not b.iface.sendText.called and time.time() < deadline:
+                time.sleep(0.01)
+        self.assertIn("secret plans", b.iface.sendText.call_args[0][0])
+        self.assertNotIn("secret", " ".join(logs.output))
+
+    def test_radio_events_drive_delivery(self):
+        b = self.bridge()
+        for listener, topic in b.listeners():
+            pub.subscribe(listener, topic)
+            self.addCleanup(pub.unsubscribe, listener, topic)
+        self.say(b, ALICE, "/mail BOB hi")
+        clock = Clock()
+        clock.now = time.time()
+        b.mail.delivery.clock = b.mail.store.clock = clock
+        # Any packet from the node counts, here a position report.
+        pub.sendMessage("meshtastic.receive.position",
+                        packet={"from": 0xb1, "decoded": {}}, interface=None)
+        clock.now += 6
+        b.mail.tick()
+        self.assertEqual(self.radio, [(BOB, "From EDMA: hi", True)])
+        pub.sendMessage("meshtastic.receive.routing", interface=None, packet={
+            "from": 0xb1, "decoded": {"requestId": 1, "routing": {"errorReason": "NONE"}}})
+        self.assertEqual(b.mail.store.queued(kind="mail"), [])
+
+    def test_undecryptable_dm_is_logged_even_with_mail_off(self):
+        b = self.bridge(mail=False)
+        with self.assertLogs("mesh_bridge", "INFO") as logs:
+            b.on_packet({"from": 0xb1, "to": 0xff, "encrypted": "AAAA"}, None)
+        self.assertIn("could not be decrypted", logs.output[0])
+        self.assertIn(BOB, logs.output[0])
+
+    @unittest.skipIf(config.tomllib is None, "needs Python 3.11+ or tomli")
+    def test_settings_are_checked(self):
+        ap = self.mb.build_parser()
+        toml = os.path.join(self.tmp.name, "meshtoys.toml")
+        with open(toml, "w") as fh:
+            fh.write('mail = true\nmail-delivery = "shout"\n')
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            config.parse(ap, [], self.tmp.name)
+        self.assertIn("mail-delivery", err.getvalue())
+        cfg = self.mb.build_parser().parse_args([])
+        self.assertEqual((cfg.mail, cfg.mail_delivery, cfg.mail_push_max, cfg.mail_expiry_days,
+                          cfg.mail_max_per_node, cfg.mail_send_interval),
+                         (False, "push", 3, 7, 5, 30))
+        with self.assertRaises(MailError):
+            self.mb.Bridge(self.cfg(mail_push_max=0))
 
 
 if __name__ == "__main__":

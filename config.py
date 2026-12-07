@@ -73,6 +73,8 @@ def _convert(ap, action, key, value):
         return action.type(value)
     if not isinstance(value, str):
         bad("text")
+    if action.choices and value not in action.choices:
+        bad("one of " + ", ".join(action.choices))
     return value
 
 
