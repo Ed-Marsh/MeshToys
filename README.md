@@ -52,7 +52,7 @@ To run it unattended, on a Raspberry Pi Zero W with the node plugged in by USB a
 | `/ping` | `pong` and the PC's time |
 | `/wiki topic` | **Off unless switched on.** The introduction of a Wikipedia article, read from files on the bridge machine, so it works with no internet. Sent 3 messages at a time. Example: `/wiki hypothermia`. See [Offline Wikipedia](docs/bridge-reference.md#offline-wikipedia) |
 | `/more` | The next part of your last `/wiki` article |
-| `/mail node message` | **Off unless switched on.** Leaves a message for a node that is out of range or switched off, and delivers it by direct message when that node is next heard. `/mail cancel` lists or cancels yours, `/mail off` refuses mail. The person running the bridge can read stored mail. See [Mail](docs/bridge-reference.md#mail) |
+| `/mail node message` | **Off unless switched on.** Leaves a message for a node that is out of range or switched off, and delivers it by direct message when that node is heard. `/mail cancel` lists or cancels yours, `/mail off` refuses mail. The person running the bridge can read stored mail. See [Mail](docs/bridge-reference.md#mail) |
 | `/reply message` | Mail whoever last mailed you |
 | `/inbox` | Read the mail waiting for you |
 | `/help` | List of available commands, one per line (admin commands only for admin nodes). The games are not listed; use `/games` for those. `/help name` describes one command, e.g. `/help calc` |

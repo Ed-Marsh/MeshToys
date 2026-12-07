@@ -57,3 +57,9 @@ guessing between two nodes, flooding the mesh with retries. Off unless `mail = t
   (a late ack still counts).
 - `mail-file` sets the database path (default `mail.db` next to the script).
 - A lost ack can cause one duplicate delivery. Accepted.
+
+## Changed after the first radio test
+
+Mail waiting only for the next sighting left a reply sitting for three minutes
+although its recipient had just been active. A first attempt now also goes out
+at once if the recipient was heard in the last 10 minutes. Retries are unchanged.

@@ -320,6 +320,22 @@ class DeliveryTests(BoxCase):
         self.ack(box)
         self.assertEqual(box.store.queued(), [])             # no notice about the notice
 
+    def test_node_heard_in_the_last_ten_minutes_gets_mail_at_once(self):
+        box = self.box()
+        box.heard(BOB)
+        self.clock.now += 598
+        box.mail(ALICE, "BOB hi")
+        self.run_for(box, 1)
+        self.assertEqual(self.texts(BOB), ["From EDMA: hi"])
+
+    def test_node_heard_longer_ago_waits_for_a_sighting(self):
+        box = self.box()
+        box.heard(BOB)
+        self.clock.now += 600
+        box.mail(ALICE, "BOB hi")
+        self.run_for(box, 60)
+        self.assertEqual(self.sent, [])
+
     def test_our_own_nodes_ack_is_not_delivery(self):
         box = self.box()
         box.mail(ALICE, "BOB hi")
