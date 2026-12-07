@@ -70,6 +70,22 @@ systemctl status meshtoys
 
 `status` should show `enabled` and `active (running)`. If it shows `disabled` or `inactive (dead)`, the `enable --now` step did not run. To watch the log, use `journalctl -u meshtoys -f`. The service calls the virtual environment's Python directly, so it does not need `source .venv/bin/activate`. `Restart=always` brings it back if the script crashes. If the Heltec ever shows up under a different name than `/dev/ttyACM0` (for example `ttyACM1` after being replugged), the service will not connect until you change `--port`.
 
+## Offline Wikipedia
+
+Optional: `/wiki` answers from files on the SD card. What it does and which files to download are in the [bridge reference](bridge-reference.md#offline-wikipedia).
+
+```
+sudo apt install -y python3-libzim
+cd ~/MeshToys
+sed -i 's/include-system-site-packages = false/include-system-site-packages = true/' .venv/pyvenv.cfg
+mkdir -p zim && cd zim
+wget -c https://download.kiwix.org/zim/wikipedia/wikipedia_en_medicine_mini_2026-10.zim
+```
+
+The `sed` line lets the virtual environment use the `apt` package. Check [the download list](https://download.kiwix.org/zim/wikipedia/) for the current file name, as old ones are removed. Then set `wiki` and `wiki-zim` in `meshtoys.toml` and restart the service. Leave room on the card: the whole of English Wikipedia (`mini`) is about 13 GB.
+
+Tested on a Pi **Zero 2 W** with 32-bit Raspberry Pi OS and the 166 MB medical file: lookups took well under a second and the test process peaked at 36 MB. A multi-gigabyte file has not been tried, and neither has an original Zero W.
+
 **Updating.** Stop the service or leave it running, then:
 
 ```

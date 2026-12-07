@@ -38,6 +38,12 @@ announce = "{short}: DM me /help or play games with /trek or /zork or /adventure
 # adventure-save-dir = "adventure_saves"
 # wumpus-save-dir = "wumpus_saves"
 
+# --- Offline Wikipedia ---------------------------------------------------------
+# Needs libzim and at least one Kiwix ZIM file; see docs/bridge-reference.md.
+# wiki = false              # true adds /wiki and /more
+# wiki-zim = ["zim/wikipedia_en_medicine_mini_2026-10.zim"]   # searched in order
+# wiki-max-chunks = 3       # most messages per reply; /more sends the next ones
+
 # --- Stats and host -----------------------------------------------------------
 # stats-file = "stats.json"
 # stats-interval-min = 15.0
