@@ -41,6 +41,7 @@ import meshtastic.tcp_interface
 from pubsub import pub
 
 from adventure import session as adventure_session
+import config as config_mod
 import greeter as greeter_mod
 import hostops
 import stats as stats_mod
@@ -751,18 +752,23 @@ class Bridge:
                 log.warning("Reconnect failed: %s", e)
 
 
-def main():
+def build_parser():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--lat", type=float, required=True, help="latitude for weather")
-    ap.add_argument("--lon", type=float, required=True, help="longitude for weather")
+    ap.add_argument("--config", default=None, metavar="FILE",
+                    help="TOML settings file (default meshtoys.toml next to the script, if "
+                         "present). Any option can be set there; the command line overrides it")
+    ap.add_argument("--lat", type=float, default=None,
+                    help="latitude for weather (required, here or in the config file)")
+    ap.add_argument("--lon", type=float, default=None,
+                    help="longitude for weather (required, here or in the config file)")
     ap.add_argument("--host", default=None,
                     help="node IP/hostname for WiFi (TCP) connection; overrides --port")
     ap.add_argument("--port", default=None,
                     help="serial port (e.g. COM5 or /dev/ttyACM0); default auto-detect")
     ap.add_argument("--allow", nargs="*", default=None,
                     help="only obey these node IDs (e.g. '!a1b2c3d4'); default: anyone")
-    ap.add_argument("--dm-only", action="store_true",
+    ap.add_argument("--dm-only", action=argparse.BooleanOptionalAction, default=False,
                     help="only act on direct messages addressed to this node; "
                          "ignore channel/public broadcasts")
     ap.add_argument("--near-km", type=float, default=2.0,
@@ -826,8 +832,17 @@ def main():
                          "(default 60)")
     ap.add_argument("--log-file", default=None,
                     help="also append the log (including public messages heard) to this file")
-    ap.add_argument("-v", "--verbose", action="store_true")
-    cfg = ap.parse_args()
+    ap.add_argument("-v", "--verbose", action=argparse.BooleanOptionalAction, default=False)
+    return ap
+
+
+def main(argv=None):
+    ap = build_parser()
+    here = os.path.dirname(os.path.abspath(__file__))
+    cfg, config_path = config_mod.parse(ap, argv, here)
+    for name in ("lat", "lon"):
+        if getattr(cfg, name) is None:
+            ap.error("--%s is required (or set %s in the config file)" % (name, name))
     # .env next to the script (SUDO_PASSWORD for /reboot); never committed.
     hostops.load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
     handlers = [logging.StreamHandler()]
@@ -836,6 +851,8 @@ def main():
     logging.basicConfig(level=logging.DEBUG if cfg.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s",
                         handlers=handlers)
+    if config_path:
+        log.info("Settings file: %s", config_path)
     # systemd stops a service with SIGTERM: exit normally so the stats are written.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     Bridge(cfg).run()
