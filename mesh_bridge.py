@@ -41,6 +41,7 @@ import meshtastic.tcp_interface
 from pubsub import pub
 
 from adventure import session as adventure_session
+import greeter as greeter_mod
 import hostops
 import stats as stats_mod
 import trek
@@ -55,6 +56,7 @@ MAX_REPLY_BYTES = 200          # Meshtastic text payload limit is ~233 bytes
 REPLY_GAP_S = 3.0              # pause between the parts of a multi-message reply
 SESSION_INPUT = "\x00session"   # internal job names (never match a typed /command)
 SESSION_NOTICE = "\x00session-notice"
+GREET = "\x00greet"
 # "/name" at the very start of the message (so a "/" used for division in
 # the middle of text never matches). Everything after the name, to the end of the
 # message, is args.
@@ -474,8 +476,13 @@ def _session_notice(cfg, ctx):
     return None
 
 
+def _greet(cfg, ctx):
+    """Welcome message for a newly heard node (ctx args = the finished text)."""
+    return ctx["args"]
+
+
 # Jobs the bridge queues itself, so they are not in COMMANDS (or /help).
-INTERNAL = {SESSION_INPUT: _session_input, SESSION_NOTICE: _session_notice}
+INTERNAL = {SESSION_INPUT: _session_input, SESSION_NOTICE: _session_notice, GREET: _greet}
 
 
 # ---------------------------------------------------------------------------
@@ -500,6 +507,12 @@ class Bridge:
         self.rebooter = hostops.Rebooter(
             delay_s=getattr(cfg, "reboot_delay", hostops.DEFAULT_REBOOT_DELAY_S),
             password=os.environ.get("SUDO_PASSWORD"), before=self.stats.flush)
+        self.greeter = None
+        if getattr(cfg, "greet", None):
+            self.greeter = greeter_mod.Greeter(
+                getattr(cfg, "greet_file", None) or os.path.join(here, "greeted.json"),
+                max_hops=getattr(cfg, "greet_max_hops", greeter_mod.DEFAULT_MAX_HOPS),
+                gap_s=getattr(cfg, "greet_gap", greeter_mod.DEFAULT_GAP_S))
         idle_s = getattr(cfg, "session_idle_min", 30) * 60
         # A node can be in one game at a time; each says how to leave the others.
         def blocker(me):
@@ -546,7 +559,13 @@ class Bridge:
     def start(self):
         pub.subscribe(self.on_receive, "meshtastic.receive.text")
         pub.subscribe(self.on_lost, "meshtastic.connection.lost")
+        if self.greeter:
+            pub.subscribe(self.on_user, "meshtastic.receive.user")
         self.connect()
+        if self.greeter:
+            n = self.greeter.seed(list(getattr(self.iface, "nodes", {}) or {}))
+            if n:
+                log.info("Greeter: first run, %d known nodes will not be greeted", n)
         threading.Thread(target=self.worker, daemon=True).start()
 
     def sender_position(self, node_id):
@@ -574,6 +593,30 @@ class Bridge:
                  sender, self.node_name(sender), text[:200])
 
     # Called on the meshtastic library's thread: keep it quick.
+    def on_user(self, packet, interface=None):
+        """A node announced itself (node info). Greet it once if it is new."""
+        try:
+            sender = packet.get("fromId")
+            if not sender or not self.greeter:
+                return
+            entry = self.iface.nodes.get(sender)
+            ok, why = self.greeter.check(sender, entry, self.my_id, self.admins)
+            if not ok:
+                if why == "no public key yet":
+                    log.info("Greeter: waiting for the public key of %s", sender)
+                else:
+                    log.debug("Greeter: not greeting %s (%s)", sender, why)
+                return
+            user = (entry or {}).get("user") or {}
+            text = (self.cfg.greet.replace("{id}", self.my_id)
+                                  .replace("{short}", self.my_short or self.my_id)
+                                  .replace("{name}", user.get("shortName") or "there"))
+            self.greeter.mark(sender)
+            log.info("Greeter: greeting new node %s (%s)", sender, user.get("shortName"))
+            self.jobs.put((sender, GREET, text, packet))
+        except Exception:  # noqa: BLE001
+            log.exception("Greeter failed")
+
     def on_receive(self, packet, interface):
         try:
             text = packet["decoded"]["text"]
@@ -621,7 +664,7 @@ class Bridge:
             sender, name, args, packet = self.jobs.get()
             handler = INTERNAL.get(name) or COMMANDS.get(name)
             is_admin = sender.lower() in self.admins
-            if name != SESSION_NOTICE:
+            if name not in (SESSION_NOTICE, GREET):
                 self.stats.seen(sender, self.node_name(sender))
             if handler is not None and name in ADMIN_COMMANDS and not is_admin:
                 # Don't reveal or answer admin commands to anyone else.
@@ -733,6 +776,19 @@ def main():
                     help="preset text sent publicly by the /announce admin command; "
                          "{name} is replaced with this node's long name, {short} with its "
                          "short name and {id} with its ID")
+    ap.add_argument("--greet", default=None, metavar="TEXT",
+                    help="send this text once, as a direct message, to each new node that "
+                         "announces itself (only when its public key is known). {name} is the "
+                         "new node's short name, {short} this node's short name, {id} its ID. "
+                         "Off unless given. On the first run the nodes already known are not greeted")
+    ap.add_argument("--greet-max-hops", type=int, default=greeter_mod.DEFAULT_MAX_HOPS,
+                    metavar="N", help="only greet nodes at most this many hops away (default 3); "
+                                      "nodes seen via MQTT are never greeted")
+    ap.add_argument("--greet-gap", type=float, default=greeter_mod.DEFAULT_GAP_S, metavar="SECS",
+                    help="minimum seconds between greetings (default 30)")
+    ap.add_argument("--greet-file", default=None, metavar="FILE",
+                    help="where the list of greeted nodes is kept (default greeted.json "
+                         "next to the script)")
     ap.add_argument("--announce-channel", type=int, default=0, metavar="N",
                     help="channel index for public sends (default 0, the primary)")
     ap.add_argument("--reply-gap", type=float, default=REPLY_GAP_S, metavar="SECS",

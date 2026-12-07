@@ -10,3 +10,6 @@ stats.json
 stats.json.bad
 stats.json.tmp
 .env
+greeted.json
+greeted.json.bad
+greeted.json.tmp
