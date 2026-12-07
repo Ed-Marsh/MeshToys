@@ -1,0 +1,50 @@
+# MeshToys settings. Copy to meshtoys.toml next to mesh_bridge.py and edit.
+# meshtoys.toml is not committed (it holds your location and node IDs).
+#
+# Every command-line option can be set here, named without the dashes ("-" or "_").
+# Precedence: built-in defaults < this file < the command line.
+# Lines starting with # show an option at its default or leave it off.
+# Secrets such as SUDO_PASSWORD stay in .env, not here.
+
+# --- Required ---------------------------------------------------------------
+lat = 51.50                 # latitude, used for weather
+lon = -0.12                 # longitude
+
+# --- Connection (use one; with neither, the serial port is auto-detected) -----
+# host = "192.168.1.50"     # node IP/hostname for WiFi (TCP); overrides port
+port = "/dev/ttyACM0"       # serial port, e.g. COM5 or /dev/ttyACM0
+
+# --- Who may use it -----------------------------------------------------------
+dm-only = true              # only act on direct messages to this node
+# allow = ["!a1b2c3d4"]     # only obey these node IDs (default: anyone)
+admin = ["!b3725444"]       # may run /announce, /say, /stats, /reboot
+# near-km = 2.0             # callers this close to the base count as "at home"
+
+# --- Announcements and greeting -----------------------------------------------
+# {name} long name, {short} short name, {id} node ID
+announce = "{short}: DM me /help or play games with /trek or /zork or /adventure"
+# announce-channel = 0      # channel index for public sends
+# Greet each new node once by DM. In this text {name} is the NEW node's short name.
+# greet = "Welcome {name}! I'm {short}, a bot. DM me /help"
+# greet-max-hops = 3        # only greet nodes at most this many hops away
+# greet-gap = 30.0          # minimum seconds between greetings
+# greet-file = "greeted.json"
+
+# --- Replies and games --------------------------------------------------------
+# reply-gap = 3.0           # seconds between parts of a multi-message reply
+# session-idle-min = 30.0   # close an idle game session after this many minutes
+# game-max-chunks = 6       # most messages for one Zork/Adventure reply
+# zork-save-dir = "zork_saves"
+# adventure-save-dir = "adventure_saves"
+# wumpus-save-dir = "wumpus_saves"
+
+# --- Stats and host -----------------------------------------------------------
+# stats-file = "stats.json"
+# stats-interval-min = 15.0
+# status-router = "192.168.55.1"   # pinged for the Router line of /status
+# status-host = "google.com"       # pinged for the Internet line of /status
+# reboot-delay = 60.0              # seconds between /reboot yes and the reboot
+
+# --- Logging ------------------------------------------------------------------
+log-file = "mesh.log"
+# verbose = false

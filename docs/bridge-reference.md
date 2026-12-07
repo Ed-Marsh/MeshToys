@@ -25,7 +25,7 @@ python mesh_bridge.py --lat 51.50 --lon -0.12
 python mesh_bridge.py --lat 51.50 --lon -0.12 --host 192.168.1.50 --dm-only
 ```
 
-Options:
+Options (any of them can also go in the [settings file](#settings-file)):
 
 - `--lat`, `--lon` (required): location used for the weather lookup.
 - `--host`: node IP or hostname for a WiFi connection. Overrides `--port`.
@@ -49,6 +49,17 @@ Options:
 - `--wumpus-save-dir DIR`: where Wumpus saves go, one file per node. Default `wumpus_saves/` next to the script (ignored by git).
 - `--log-file PATH`: also append the log to a file.
 - `-v`: verbose logging.
+
+## Settings file
+
+Every option below can live in a TOML file instead of the command line. Copy `meshtoys.example.toml` to `meshtoys.toml` next to `mesh_bridge.py` and edit it; it is read automatically, or give another path with `--config FILE`. `meshtoys.toml` is gitignored because it holds your location and node IDs.
+
+- Precedence, lowest first: built-in defaults, the file, the command line. An existing start-up line keeps working, and a flag still overrides the file for a quick test.
+- Keys are the option names without the dashes, using `-` or `_` (`greet-max-hops` or `greet_max_hops`). Booleans are `true`/`false`, lists are `["!a", "!b"]`.
+- `--dm-only` and `-v` also have `--no-dm-only` and `--no-verbose`, to switch off what the file turned on.
+- An unknown key or a value of the wrong type stops the bridge with a message naming it, so a typo cannot silently do nothing.
+- Secrets such as `SUDO_PASSWORD` stay in `.env`.
+- TOML needs Python 3.11+ (what the Pi runs), or `pip install tomli` on older Pythons.
 
 ## Node setup for WiFi
 
