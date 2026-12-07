@@ -16,6 +16,7 @@ import time
 log = logging.getLogger("mesh_bridge.mail")
 
 SETTLE_S = 5            # after hearing a node, let its own traffic finish
+RECENT_S = 600          # heard this lately: send new mail without waiting
 ACK_TIMEOUT_S = 120     # give up waiting; an ack that comes later still counts
 BACKOFF_S = (60, 600)   # after the 1st and 2nd try; later ones need a sighting
 REMEMBER_SENDS = 100
@@ -134,7 +135,7 @@ class Deliverer:
     def _due(row, heard, now):
         tries, last = row["attempts"], row["last_attempt"]
         if tries == 0:
-            return heard is not None and heard >= row["created"]
+            return heard is not None and (heard >= row["created"] or now - heard <= RECENT_S)
         if tries <= len(BACKOFF_S):
             return now - last >= BACKOFF_S[tries - 1]
         return heard is not None and heard > last and now - last >= BACKOFF_S[-1]

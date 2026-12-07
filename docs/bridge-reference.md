@@ -103,7 +103,7 @@ Files are searched in the order listed, so put a specialist one first. If `wiki`
 
 ## Mail
 
-Leave a message for a node that is out of range or switched off. The bridge holds it and sends it by direct message when it next hears that node. Switch it on with `mail = true` in `meshtoys.toml`, or `--mail`.
+Leave a message for a node that is out of range or switched off. The bridge holds it and sends it by direct message: straight away if it has heard that node in the last 10 minutes, otherwise when it next hears it. Switch it on with `mail = true` in `meshtoys.toml`, or `--mail`.
 
 **Privacy.** Direct messages are encrypted over the air, but **mail is stored in plain text on the machine running the bridge, so whoever runs it can read it.** Tell your users. A message's text is cleared from the database once it is delivered, cancelled or expired, and is not written to the log. The exception is `-v`: verbose logging records every packet, mail included.
 
