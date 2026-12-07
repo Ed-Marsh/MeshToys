@@ -44,6 +44,8 @@ from adventure import session as adventure_session
 import config as config_mod
 import greeter as greeter_mod
 import hostops
+import mail as mail_mod
+from mail import session as mail_session
 import stats as stats_mod
 import trek
 from trek import session as trek_session
@@ -482,6 +484,34 @@ def set_wiki_commands(on):
             INFO.pop(name, None)
 
 
+# --- Store-and-forward mail (see mail/) ---------------------------------------
+MAIL_COMMANDS = ("mail", "reply", "inbox")
+
+
+def _by_dm(handler):
+    """Mail is private, and only a direct message proves who sent it."""
+    def run(cfg, ctx):
+        if ctx["packet"].get("toId") != ctx["my_id"]:
+            return "Mail commands only work by direct message"
+        return handler(ctx["bridge"].mail, ctx)
+    return run
+
+
+cmd_mail = _by_dm(lambda box, ctx: box.mail(ctx["sender"], ctx["args"]))
+cmd_reply = _by_dm(lambda box, ctx: box.reply(ctx["sender"], ctx["args"]))
+cmd_inbox = _by_dm(lambda box, ctx: box.inbox(ctx["sender"]))
+
+
+def set_mail_commands(on):
+    """/mail, /reply and /inbox exist only when mail is switched on."""
+    for name, fn in zip(MAIL_COMMANDS, (cmd_mail, cmd_reply, cmd_inbox)):
+        if on:
+            command(name, info=mail_mod.INFO[name])(fn)
+        else:
+            COMMANDS.pop(name, None)
+            INFO.pop(name, None)
+
+
 def _session_input(cfg, ctx):
     """A node in a game (Zork, Adventure or Trek): its message is a game command."""
     for mode in ctx["bridge"].modes:
@@ -567,6 +597,66 @@ class Bridge:
             self.wiki = wiki_session.WikiSessions(
                 library, idle_s=idle_s, max_chunks=cfg.wiki_max_chunks)
         set_wiki_commands(self.wiki is not None)
+        self.mail = None
+        if getattr(cfg, "mail", False):
+            self.mail = mail_session.MailBox(
+                os.path.join(here, os.path.expanduser(cfg.mail_file or "mail.db")),
+                nodes=lambda: self.iface.nodes or {}, has_key=self.has_key,
+                send=self.send_mail, my_id=lambda: self.my_id, pack=trek.pack,
+                mode=cfg.mail_delivery, push_max=cfg.mail_push_max,
+                expiry_days=cfg.mail_expiry_days, max_per_node=cfg.mail_max_per_node,
+                send_interval_s=cfg.mail_send_interval, gap_s=cfg.reply_gap,
+                limit=MAX_REPLY_BYTES)
+        set_mail_commands(self.mail is not None)
+
+    def has_key(self, node_id):
+        return bool(greeter_mod.Greeter.public_key((self.iface.nodes or {}).get(node_id)))
+
+    def send_mail(self, dest, text):
+        """Send one piece of mail asking for an ack; return the packet id."""
+        try:
+            return self.iface.sendText(text, destinationId=dest, wantAck=True).id
+        except Exception:
+            self.lost.set()
+            raise
+
+    def listeners(self):
+        """(function, topic) for everything heard from the radio."""
+        found = [(self.on_receive, "meshtastic.receive.text"),
+                 (self.on_packet, "meshtastic.receive")]
+        if self.greeter:
+            found.append((self.on_user, "meshtastic.receive.user"))
+        if self.mail:
+            found.append((self.on_routing, "meshtastic.receive.routing"))
+        return found
+
+    def on_packet(self, packet, interface=None):
+        """Every packet heard, of any kind, including ones we cannot read."""
+        try:
+            num = packet.get("from")
+            if not num or not self.my_id:
+                return
+            node = "!%08x" % num
+            if node == self.my_id:
+                return
+            if ("decoded" not in packet and "encrypted" in packet
+                    and packet.get("to") == int(self.my_id[1:], 16)):
+                log.info("DM from %s (%s) could not be decrypted: this node and that one "
+                         "may not hold each other's keys", node, self.node_name(node))
+            if self.mail:
+                self.mail.heard(node)
+        except Exception:  # noqa: BLE001
+            log.exception("Packet listener failed")
+
+    def on_routing(self, packet, interface=None):
+        """An ack or nak, for mail delivery."""
+        try:
+            decoded = packet.get("decoded") or {}
+            if decoded.get("requestId") is not None and packet.get("from"):
+                self.mail.routing(decoded["requestId"], "!%08x" % packet["from"],
+                                  (decoded.get("routing") or {}).get("errorReason", "NONE"))
+        except Exception:  # noqa: BLE001
+            log.exception("Routing listener failed")
 
     def connect(self):
         if self.cfg.host:
@@ -587,10 +677,9 @@ class Bridge:
         self.lost.set()
 
     def start(self):
-        pub.subscribe(self.on_receive, "meshtastic.receive.text")
+        for listener, topic in self.listeners():
+            pub.subscribe(listener, topic)
         pub.subscribe(self.on_lost, "meshtastic.connection.lost")
-        if self.greeter:
-            pub.subscribe(self.on_user, "meshtastic.receive.user")
         self.connect()
         if self.greeter:
             n = self.greeter.seed(list(getattr(self.iface, "nodes", {}) or {}))
@@ -673,7 +762,8 @@ class Bridge:
                 if mode.has_notice(sender) and not re.match(
                         r"\s*/%s\b" % mode.name, text, re.I):
                     self.jobs.put((sender, SESSION_NOTICE, mode.name, packet))
-            if any(mode.in_session(sender) for mode in self.modes):
+            mail_command = self.mail and m and m.group(1).lower() in MAIL_COMMANDS
+            if not mail_command and any(mode.in_session(sender) for mode in self.modes):
                 log.info("%s -> game: %s", sender, text[:100])
                 self.jobs.put((sender, SESSION_INPUT, text, packet))
                 return
@@ -684,7 +774,10 @@ class Bridge:
         if packet.get("toId") != self.my_id and name in ADMIN_COMMANDS:
             log.warning("Ignoring admin command /%s sent publicly by %s", name, sender)
             return
-        log.info("%s -> /%s%s", sender, name, f" {args}" if args else "")
+        shown = args
+        if name in ("mail", "reply") and args:
+            shown = "(%d characters, not logged)" % len(args)
+        log.info("%s -> /%s%s", sender, name, f" {shown}" if shown else "")
         self.jobs.put((sender, name, args, packet))
 
     # Runs handlers off the library thread so slow HTTP can't block the radio.
@@ -718,10 +811,12 @@ class Bridge:
                     reply = f"/{name} failed: {type(e).__name__}"
             if reply:
                 parts = reply if isinstance(reply, (list, tuple)) else [reply]
+                # The /mail cancel list quotes mail, which stays out of the log.
+                quiet = name == "mail" and args.lower().startswith("cancel")
                 for i, part in enumerate(parts):
                     if i:
                         time.sleep(self.cfg.reply_gap)
-                    self.send(sender, part)
+                    self.send(sender, part, **({"quiet": True} if quiet else {}))
 
     def send_public(self, text):
         """Broadcast text on the public channel. Returns a status string."""
@@ -735,9 +830,9 @@ class Bridge:
         self.last_public = time.time()
         return "Sent publicly"
 
-    def send(self, dest, text):
+    def send(self, dest, text, quiet=False):
         data = text.encode("utf-8")[:MAX_REPLY_BYTES].decode("utf-8", "ignore")
-        log.info("Reply to %s: %s", dest, data)
+        log.info("Reply to %s: %s", dest, "(not logged)" if quiet else data)
         try:
             self.iface.sendText(data, destinationId=dest, wantAck=True)
         except Exception:  # noqa: BLE001
@@ -757,10 +852,17 @@ class Bridge:
                     self.stats.maybe_flush()
                 if self.lost.is_set():
                     self.reconnect()
+                elif self.mail:
+                    try:
+                        self.mail.tick()
+                    except Exception:  # noqa: BLE001
+                        log.exception("Mail delivery failed")
         except KeyboardInterrupt:
             pass
         finally:
             self.stats.flush()
+            if self.mail:
+                self.mail.close()
             try:
                 self.iface.close()
             except Exception:  # noqa: BLE001
@@ -853,6 +955,25 @@ def build_parser():
                          "are next to the script")
     ap.add_argument("--wiki-max-chunks", type=int, default=wiki_session.DEFAULT_MAX_CHUNKS,
                     metavar="N", help="most messages for one /wiki or /more reply (default 3)")
+    ap.add_argument("--mail", action=argparse.BooleanOptionalAction, default=False,
+                    help="switch on /mail, /reply and /inbox: messages are held on this machine, "
+                         "in plain text, until the node they are for is heard")
+    ap.add_argument("--mail-delivery", choices=mail_session.MODES,
+                    default=mail_session.DEFAULT_MODE,
+                    help="push sends mail as soon as the node is heard; notify only says it is "
+                         "waiting, for /inbox (default push)")
+    ap.add_argument("--mail-push-max", type=int, default=mail_session.DEFAULT_PUSH_MAX,
+                    metavar="N", help="with push, if more than this many are waiting send one "
+                                      "line about them instead (default 3)")
+    ap.add_argument("--mail-expiry-days", type=float, default=mail_session.DEFAULT_EXPIRY_DAYS,
+                    metavar="DAYS", help="drop undelivered mail after this long (default 7)")
+    ap.add_argument("--mail-max-per-node", type=int, default=mail_session.DEFAULT_MAX_PER_NODE,
+                    metavar="N", help="most messages waiting for one node (default 5)")
+    ap.add_argument("--mail-send-interval", type=float,
+                    default=mail_session.DEFAULT_SEND_INTERVAL_S, metavar="SECS",
+                    help="minimum seconds between mail queued by one node (default 30)")
+    ap.add_argument("--mail-file", default=None, metavar="FILE",
+                    help="the mail database (default mail.db next to the script)")
     ap.add_argument("--stats-file", default=None, metavar="FILE",
                     help="where lifetime usage stats for /stats are kept "
                          "(default stats.json next to the script)")
@@ -894,7 +1015,7 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         bridge = Bridge(cfg)
-    except wiki_mod.WikiError as e:
+    except (wiki_mod.WikiError, mail_mod.MailError) as e:
         ap.error(str(e))
     bridge.run()
 

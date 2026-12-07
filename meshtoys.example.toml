@@ -39,6 +39,16 @@ announce = "{short}: DM me /help or play games with /trek or /zork or /adventure
 # adventure-save-dir = "adventure_saves"
 # wumpus-save-dir = "wumpus_saves"
 
+# --- Mail ----------------------------------------------------------------------
+# Mail is held on this machine in plain text until delivered; you can read it.
+# mail = false              # true adds /mail, /reply and /inbox
+# mail-delivery = "push"    # or "notify": only say mail is waiting, for /inbox
+# mail-push-max = 3         # with push, more than this waiting sends one line instead
+# mail-expiry-days = 7.0    # drop undelivered mail after this long
+# mail-max-per-node = 5     # most messages waiting for one node
+# mail-send-interval = 30.0 # seconds between mail queued by one node
+# mail-file = "mail.db"     # the database
+
 # --- Offline Wikipedia ---------------------------------------------------------
 # Needs libzim and at least one Kiwix ZIM file; see docs/bridge-reference.md.
 # wiki = false              # true adds /wiki and /more

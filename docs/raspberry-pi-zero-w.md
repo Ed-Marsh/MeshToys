@@ -86,6 +86,21 @@ The `sed` line lets the virtual environment use the `apt` package. Check [the do
 
 Tested on a Pi **Zero 2 W** with 32-bit Raspberry Pi OS and the 166 MB medical file: lookups took well under a second and the test process peaked at 36 MB. A multi-gigabyte file has not been tried, and neither has an original Zero W.
 
+## Mail
+
+Optional: set `mail = true` in `meshtoys.toml` and restart the service. What it does is in the [bridge reference](bridge-reference.md#mail). It needs nothing extra installed.
+
+Waiting mail is kept in `~/MeshToys/mail.db`, so it survives reboots and power cuts. It is plain text: anyone who can read the SD card can read it. To copy it safely while the bridge is running:
+
+```
+cd ~/MeshToys
+.venv/bin/python -c "import sqlite3, os; sqlite3.connect('mail.db').backup(sqlite3.connect(os.path.expanduser('~/mail-backup.db')))"
+```
+
+To restore, stop the service, copy the backup over `mail.db` and start it again.
+
+## Updating and status
+
 **Updating.** Stop the service or leave it running, then:
 
 ```

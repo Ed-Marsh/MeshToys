@@ -10,7 +10,7 @@
 journalctl -u meshtoys --since "2 min ago" --no-pager | grep -E "\->|DM from"
 ```
 
-Test the check first by sending a command from a node that is working, which should produce a line like `!b3725444 -> /help`. If the failing node's ID never appears, the bridge's node did not receive or decode its message, so the bridge never saw it. If you run the bridge by hand instead of as a service, look in `mesh.log` or the terminal.
+Test the check first by sending a command from a node that is working, which should produce a line like `!b3725444 -> /help`. A line saying `DM from !id (name) could not be decrypted` means the message reached the bridge's node but could not be read, which points to the keys (below). If the failing node's ID never appears at all, the message did not reach the bridge. If you run the bridge by hand instead of as a service, look in `mesh.log` or the terminal.
 
 **Likely cause, seen once.** Direct messages are encrypted to the recipient's public key, so the bridge's node needs the sender's current key. If the sender was reinstalled or reset after the bridge's node first heard it, it can come back with the same node ID but new keys. The Meshtastic Android app documentation says that, like the firmware, the app sticks with the first key it saw for a node and rejects a different one later. The bridge's node then keeps an old key, and may also keep the sender's old name, which is a useful clue: look at the sender's name in the bridge node's node list and see if it is out of date. This explanation fits what was seen here but was not confirmed by inspecting the keys.
 
