@@ -117,7 +117,7 @@ class SessionTests(unittest.TestCase):
 
     def test_empty_article_empty_topic_and_huge_topic(self):
         self.assertIn("no readable", self.wiki.search("!a", "empty")[0])
-        self.assertIn("Usage", self.wiki.search("!a", "  ")[0])
+        self.assertIn("/more", self.wiki.search("!a", "  ")[0])
         for msg in self.wiki.search("!a", "é" * 500):
             self.assertLessEqual(size(msg), trek.MSG_LIMIT)
 
@@ -234,7 +234,6 @@ class BridgeTests(unittest.TestCase):
             make_zim(path, [("London", "A city.")])
         bridge = self.mb.Bridge(self.cfg("--wiki", "--wiki-zim", path))
         self.assertIn("/wiki", self.help())
-        self.assertIn("/more", self.help())
         ctx = {"bridge": bridge, "sender": "!a", "args": "london"}
         self.assertEqual(self.mb.COMMANDS["wiki"](None, ctx), ["London (Wikipedia): A city."])
         self.assertIn("Nothing more", self.mb.COMMANDS["more"](None, ctx)[0])

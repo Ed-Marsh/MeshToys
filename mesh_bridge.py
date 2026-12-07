@@ -416,7 +416,18 @@ def cmd_reboot(cfg, ctx):
     return b.rebooter.schedule(lambda msg: b.send(ctx["sender"], msg), now=(arg == "now"))
 
 
-@command("help", info="List commands. Use /help name for details, e.g. /help calc")
+# /help is a menu of menus, to keep each reply to one message.
+TOOL_ORDER = ["weather", "temperature", "forecast", "signal", "nodes", "ping", "status", "calc"]
+# Listed by a menu of their own (or are one), so left out of /tools.
+NOT_TOOLS = {"help", "games", "tools", "mail", "reply", "inbox", "wiki", "more"}
+USAGE_HINTS = {"calc": " sum", "say": " text"}
+
+
+def menu(names):
+    return trek.pack(["/%s%s" % (n, USAGE_HINTS.get(n, "")) for n in names])
+
+
+@command("help", info="The menus. Use /help name for details, e.g. /help calc")
 def cmd_help(cfg, ctx):
     is_admin = ctx.get("is_admin")
     want = ctx["args"].strip().lstrip("/").lower()
@@ -425,10 +436,27 @@ def cmd_help(cfg, ctx):
         if want not in COMMANDS or (want in ADMIN_COMMANDS and not is_admin):
             return f"Unknown /{want}. Try /help"
         return f"/{want}\n{INFO.get(want) or 'no description'}"
-    names = [c for c in sorted(COMMANDS)
-             if c not in GAME_COMMANDS and (is_admin or c not in ADMIN_COMMANDS)]
-    lines = ["Commands:"] + [f"/{c}" for c in names] + ["/help name for details"]
-    return trek.pack(lines)
+    lines = ["/tools  weather, ping...", "/games  play something"]
+    if "mail" in COMMANDS:
+        lines.append("/mail  leave a message")
+    if "wiki" in COMMANDS:
+        lines.append("/wiki  look things up")
+    if is_admin:
+        lines.append("/admin  admin commands")
+    return trek.pack(lines + ["/help name for details"])
+
+
+@command("tools", info="Weather, signal, ping, calculator and the like")
+def cmd_tools(cfg, ctx):
+    tools = [c for c in COMMANDS
+             if c not in NOT_TOOLS | GAME_COMMANDS | ADMIN_COMMANDS]
+    return menu(sorted(tools, key=lambda c: (TOOL_ORDER.index(c) if c in TOOL_ORDER
+                                             else len(TOOL_ORDER), c)))
+
+
+@command("admin", admin=True, info="Admin only. List the admin commands")
+def cmd_admin(cfg, ctx):
+    return menu(sorted(ADMIN_COMMANDS - {"admin"}))
 
 
 @command("games", info="List the games you can play over the mesh")

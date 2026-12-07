@@ -19,7 +19,9 @@ DEFAULT_SEND_INTERVAL_S = 30.0
 SNIPPET_CHARS = 20
 MAX_CANDIDATES = 3
 
-USAGE = "Usage: /mail name message. Also /mail cancel, /mail off, /mail on"
+USAGE = "Usage: /mail name message"
+MENU = ("/mail name message\n/reply message\n/inbox  read your mail\n"
+        "/mail cancel\n/mail off  or  on")
 
 
 class MailBox:
@@ -54,7 +56,7 @@ class MailBox:
         sender, args = sender.lower(), args.strip()
         words = args.split()
         if not words:
-            return USAGE
+            return MENU
         first = words[0].lower()
         if len(words) == 1 and first in ("on", "off"):
             return self._switch(sender, first == "off")
