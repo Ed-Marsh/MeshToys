@@ -9,6 +9,25 @@ Reference for `mesh_bridge.py`: how commands are sent, every option, node setup,
 - Send `/help` for the menus: `/tools` (weather, ping, calculator and so on), `/games`, and `/mail` and `/wiki` when switched on. `/mail` or `/wiki` sent on its own explains how to use it. `/help name` (for example `/help calc`) gives a one-line description of a command.
 - Admin commands (`/announce`, `/say`, `/stats`, `/reboot`) are listed by `/admin`. Only nodes in `--admin` see it in `/help` or get an answer from it, and `/help say` from anyone else answers `Unknown /say`.
 
+## Command details
+
+What the tool and admin commands reply. Mail and Wikipedia have sections of their own below, and each game has its own page: [Trek](games/trek.md), [Zork](games/zork.md), [Colossal Cave](games/adventure.md), [Hunt the Wumpus](games/wumpus.md).
+
+| Command | Reply |
+|---|---|
+| `/temperature` | Current temperature and "feels like" in °C at your base location, plus the same for the caller's location if their node has shared a position. From [Open-Meteo](https://open-meteo.com) (no API key needed). Example: `Home 12.3C (feels 10.1C) \| You 8.8C (feels 6.8C)` |
+| `/weather` | Combined reply: the `/temperature` line (base, plus caller if known) then the `/forecast` line. If one lookup fails the other is still sent |
+| `/forecast` | Today and tomorrow at your base: high/low in °C and chance of rain. Example: `Today 11/5C rain 40% \| Tmrw 9/3C rain 70%` |
+| `/signal` | Radio quality of the caller's message as your node received it: SNR, RSSI and hop count. For a relayed message this is the last hop's link, not the whole path |
+| `/nodes` | How many nodes your Heltec has heard in the last hour, how many it knows in total, and the best SNR with that node's short name |
+| `/status` | Bridge uptime and host uptime, plus a ping test to the router and to the internet (`Router: ok 1ms`, `Internet: ok 23ms`, or `DOWN`). The addresses are set with `--status-router` and `--status-host` |
+| `/ping` | `pong` and the PC's time |
+| `/calc expression` | Calculator. Supports `+ - * / // % ** ^` (`^` is power), brackets and `!` for factorial (0 to 170). Examples: `/calc 23 * 5 / (10 * 2)` gives `5.75`, `/calc 4!` gives `24`. Very large results are shown in scientific notation, and oversized powers are refused |
+| `/announce` | **Admin only.** Broadcasts the `--announce` preset on the public channel and replies `Sent publicly` |
+| `/say text` | **Admin only.** Broadcasts `text` on the public channel. Example: `/say Net tonight 8pm` |
+| `/stats` | **Admin only.** Lifetime usage: unique visitors (total, 24h, 7d), commands and games used and how often, errors, and the busiest nodes. Kept in `stats.json` |
+| `/reboot yes` | **Admin only.** Reboots the host (Linux only) after a 60 second delay, replying `Rebooting at HH:MM:SS. Send /reboot cancel to stop it`. `/reboot now` goes after about 3 seconds, and `/reboot cancel` stops a pending one. Plain `/reboot` does nothing but remind you of the options. See [Reboot setup](#reboot-setup) |
+
 ## Running the bridge
 
 ```
