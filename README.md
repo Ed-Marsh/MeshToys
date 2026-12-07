@@ -50,6 +50,8 @@ To run it unattended, on a Raspberry Pi Zero W with the node plugged in by USB a
 | `/stats` | **Admin only.** Lifetime usage: unique visitors (total, 24h, 7d), commands and games used and how often, errors, and the busiest nodes. Kept in `stats.json` |
 | `/calc expression` | Calculator. Supports `+ - * / // % ** ^` (`^` is power), brackets and `!` for factorial (0 to 170). Examples: `/calc 23 * 5 / (10 * 2)` gives `5.75`, `/calc 4!` gives `24`. Very large results are shown in scientific notation, and oversized powers are refused |
 | `/ping` | `pong` and the PC's time |
+| `/wiki topic` | **Off unless switched on.** The introduction of a Wikipedia article, read from files on the bridge machine, so it works with no internet. Sent 3 messages at a time. Example: `/wiki hypothermia`. See [Offline Wikipedia](docs/bridge-reference.md#offline-wikipedia) |
+| `/more` | The next part of your last `/wiki` article |
 | `/help` | List of available commands, one per line (admin commands only for admin nodes). The games are not listed; use `/games` for those. `/help name` describes one command, e.g. `/help calc` |
 | `/games` | List of the games you can play over the mesh. `/help name` describes one, e.g. `/help zork` |
 
@@ -79,6 +81,8 @@ Send `/games` to list them. Each game starts with its own command, and while you
 | `/wumpus` | Hunt the Wumpus (Gregory Yob, 1973). Works like `/zork`: every message you send is a game command until `/quit`. See [Hunt the Wumpus](docs/games/wumpus.md) |
 
 Once you are in a game, everything you send is game input until you send `/quit`. Your game is saved after every move, per node, so several people can play at once and carry on after a restart.
+
+Text returned by `/wiki` comes from [Wikipedia](https://www.wikipedia.org), via [Kiwix](https://kiwix.org) files you download yourself, and is available under the [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) licence.
 
 ## More documentation
 

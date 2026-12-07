@@ -47,6 +47,9 @@ import hostops
 import stats as stats_mod
 import trek
 from trek import session as trek_session
+import wiki as wiki_mod
+from wiki import backend as wiki_backend
+from wiki import session as wiki_session
 from wumpus import session as wumpus_session
 from zork import session as zork_session
 
@@ -460,6 +463,25 @@ def cmd_wumpus(cfg, ctx):
     return ctx["bridge"].wumpus.handle(ctx["sender"], ("/wumpus " + ctx["args"]).strip())
 
 
+# --- Offline Wikipedia (see wiki/) --------------------------------------------
+def cmd_wiki(cfg, ctx):
+    return ctx["bridge"].wiki.search(ctx["sender"], ctx["args"])
+
+
+def cmd_more(cfg, ctx):
+    return ctx["bridge"].wiki.more(ctx["sender"])
+
+
+def set_wiki_commands(on):
+    """/wiki and /more exist, and show in /help, only when wiki is switched on."""
+    for name, fn in (("wiki", cmd_wiki), ("more", cmd_more)):
+        if on:
+            command(name, info=wiki_mod.INFO[name])(fn)
+        else:
+            COMMANDS.pop(name, None)
+            INFO.pop(name, None)
+
+
 def _session_input(cfg, ctx):
     """A node in a game (Zork, Adventure or Trek): its message is a game command."""
     for mode in ctx["bridge"].modes:
@@ -538,6 +560,13 @@ class Bridge:
             idle_s=idle_s, blocked=blocker("wumpus"))
         self.trek = trek_session.TrekSessions(TREK, idle_s=idle_s, blocked=blocker("trek"))
         self.modes = (self.zork, self.adventure, self.wumpus, self.trek)
+        self.wiki = None
+        if getattr(cfg, "wiki", False):
+            library = wiki_backend.ZimLibrary(
+                [os.path.join(here, os.path.expanduser(p)) for p in cfg.wiki_zim or []])
+            self.wiki = wiki_session.WikiSessions(
+                library, idle_s=idle_s, max_chunks=cfg.wiki_max_chunks)
+        set_wiki_commands(self.wiki is not None)
 
     def connect(self):
         if self.cfg.host:
@@ -802,7 +831,7 @@ def build_parser():
     ap.add_argument("--session-idle-min", "--zork-idle-min", dest="session_idle_min",
                     type=float, default=30, metavar="MIN",
                     help="close a /zork, /adventure, /wumpus or /trek session after this many idle "
-                         "minutes (the game is saved). Default 30")
+                         "minutes (the game is saved); /more is forgotten too. Default 30")
     ap.add_argument("--game-max-chunks", "--zork-max-chunks", dest="zork_max_chunks", type=int,
                     default=None, metavar="N",
                     help="most messages sent for one game reply (Zork and Adventure). Default "
@@ -816,6 +845,14 @@ def build_parser():
     ap.add_argument("--wumpus-save-dir", default=None, metavar="DIR",
                     help="where Wumpus saves live, one file per node "
                          "(default wumpus_saves/ next to the script)")
+    ap.add_argument("--wiki", action=argparse.BooleanOptionalAction, default=False,
+                    help="switch on /wiki and /more, which read Wikipedia from the --wiki-zim "
+                         "files with no internet needed")
+    ap.add_argument("--wiki-zim", nargs="*", default=None, metavar="FILE",
+                    help="Kiwix ZIM files for /wiki, searched in this order; relative names "
+                         "are next to the script")
+    ap.add_argument("--wiki-max-chunks", type=int, default=wiki_session.DEFAULT_MAX_CHUNKS,
+                    metavar="N", help="most messages for one /wiki or /more reply (default 3)")
     ap.add_argument("--stats-file", default=None, metavar="FILE",
                     help="where lifetime usage stats for /stats are kept "
                          "(default stats.json next to the script)")
@@ -855,7 +892,11 @@ def main(argv=None):
         log.info("Settings file: %s", config_path)
     # systemd stops a service with SIGTERM: exit normally so the stats are written.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    Bridge(cfg).run()
+    try:
+        bridge = Bridge(cfg)
+    except wiki_mod.WikiError as e:
+        ap.error(str(e))
+    bridge.run()
 
 
 if __name__ == "__main__":

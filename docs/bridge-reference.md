@@ -47,6 +47,9 @@ Options (any of them can also go in the [settings file](#settings-file)):
 - `--zork-save-dir DIR`: where Zork saves go, one file per node. Default `zork_saves/` next to the script (ignored by git).
 - `--adventure-save-dir DIR`: where Adventure saves go, one file per node. Default `adventure_saves/` next to the script (ignored by git).
 - `--wumpus-save-dir DIR`: where Wumpus saves go, one file per node. Default `wumpus_saves/` next to the script (ignored by git).
+- `--wiki`: switch on `/wiki` and `/more`. Off by default. See [Offline Wikipedia](#offline-wikipedia).
+- `--wiki-zim FILE ...`: the ZIM files `/wiki` reads, searched in this order. Relative names are next to the script.
+- `--wiki-max-chunks N`: most messages for one `/wiki` or `/more` reply. Default 3.
 - `--log-file PATH`: also append the log to a file.
 - `-v`: verbose logging.
 
@@ -60,6 +63,36 @@ Every option below can live in a TOML file instead of the command line. Copy `me
 - An unknown key or a value of the wrong type stops the bridge with a message naming it, so a typo cannot silently do nothing.
 - Secrets such as `SUDO_PASSWORD` stay in `.env`.
 - TOML needs Python 3.11+ (what the Pi runs), or `pip install tomli` on older Pythons.
+
+## Offline Wikipedia
+
+`/wiki topic` replies with the introduction of an article, and `/more` sends the next part. It reads [Kiwix](https://kiwix.org) ZIM files stored on the bridge machine and never goes online.
+
+**1. Install libzim.** On Raspberry Pi OS (trixie): `sudo apt install python3-libzim`, then let the virtual environment see it (see the [Pi guide](raspberry-pi-zero-w.md#offline-wikipedia)). There is no `pip` wheel for 32-bit ARM. On a PC, `pip install libzim`.
+
+**2. Download one or more files** from [download.kiwix.org/zim/wikipedia](https://download.kiwix.org/zim/wikipedia/) into a `zim/` folder next to the script (ignored by git). `mini` files hold article introductions, which is all `/wiki` sends, so there is no reason to take the bigger `nopic` ones. Sizes seen in December 2026:
+
+| File | Contents | Size |
+|---|---|---|
+| `wikipedia_en_medicine_mini` | Medical articles | 166 MB |
+| `wikipedia_en_top_mini` | A selection of the most popular articles | 283 MB |
+| `wikipedia_en_all_mini` | All of English Wikipedia | 13 GB |
+
+**3. Switch it on** in `meshtoys.toml`, using the names of the files you downloaded:
+
+```toml
+wiki = true
+wiki-zim = ["zim/wikipedia_en_medicine_mini_2026-10.zim", "zim/wikipedia_en_all_mini_2026-09.zim"]
+```
+
+Files are searched in the order listed, so put a specialist one first. If `wiki` is on and none of them can be opened, the bridge stops at startup and says why. If only some are missing, it logs a warning and uses the rest.
+
+**What to expect**
+
+- A topic has to match an article title or one of Wikipedia's alternative names for it, ignoring capitals. Otherwise you get up to 3 similar titles, or `No article found`. There is no spelling correction and no search of the article text.
+- A long introduction takes several `/more` replies. `/more` is forgotten after `--session-idle-min` minutes or a new `/wiki`.
+- Like other commands, `/wiki` cannot be used while you are in a game.
+- The text is Wikipedia's, under the [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) licence. The first message of each article says it came from Wikipedia.
 
 ## Node setup for WiFi
 
