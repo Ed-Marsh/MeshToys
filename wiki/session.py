@@ -7,7 +7,7 @@ import trek
 from . import text
 
 DEFAULT_MAX_CHUNKS = 3
-USAGE = "Usage: /wiki topic, e.g. /wiki hypothermia"
+USAGE = "/wiki topic  e.g. /wiki hypothermia\n/more  next part"
 NOTHING = "Nothing more. Send /wiki topic"
 
 

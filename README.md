@@ -55,7 +55,9 @@ To run it unattended, on a Raspberry Pi Zero W with the node plugged in by USB a
 | `/mail node message` | **Off unless switched on.** Leaves a message for a node that is out of range or switched off, and delivers it by direct message when that node is heard. `/mail cancel` lists or cancels yours, `/mail off` refuses mail. The person running the bridge can read stored mail. See [Mail](docs/bridge-reference.md#mail) |
 | `/reply message` | Mail whoever last mailed you |
 | `/inbox` | Read the mail waiting for you |
-| `/help` | List of available commands, one per line (admin commands only for admin nodes). The games are not listed; use `/games` for those. `/help name` describes one command, e.g. `/help calc` |
+| `/help` | The menus: `/tools`, `/games`, `/mail` and `/wiki` (when switched on), and `/admin` for admin nodes. `/help name` describes one command, e.g. `/help calc` |
+| `/tools` | List of the everyday commands: weather, signal, nodes, ping, status, calculator |
+| `/admin` | **Admin only.** List of the admin commands |
 | `/games` | List of the games you can play over the mesh. `/help name` describes one, e.g. `/help zork` |
 
 ## Admin

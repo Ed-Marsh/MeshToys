@@ -217,8 +217,8 @@ class CommandTests(BoxCase):
         for word in ("!id", BOB, BOB2, "Second Bob"):
             self.assertIn(word, reply)
         self.assertIn("can't mail myself", box.mail(ALICE, "MTOY hi"))
-        for args in ("", "CAZ"):
-            self.assertIn("Usage", box.mail(ALICE, args))
+        self.assertIn("/inbox", box.mail(ALICE, ""))
+        self.assertIn("Usage", box.mail(ALICE, "CAZ"))
         self.assertEqual(box.store.queued(), [])
 
     def test_ambiguous_lists_at_most_three(self):

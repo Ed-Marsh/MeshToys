@@ -6,8 +6,8 @@ Reference for `mesh_bridge.py`: how commands are sent, every option, node setup,
 
 - The command must be the very first thing in the message: `/calc 10/2` works, but `what is 10 /x` and `@calc 10` are ignored. This keeps a `/` used for division inside text from triggering anything.
 - Command names are not case sensitive. Everything after the name is passed to the command as its arguments.
-- Send `/help` to list the commands and `/help name` (for example `/help calc`) for a one-line description of one. The list has one command per line. The games are not in that list: send `/games` to see them.
-- Admin commands (`/announce`, `/say`, `/stats`, `/reboot`) are hidden from `/help` unless the sender is in `--admin`, and `/help say` from anyone else answers `Unknown /say`.
+- Send `/help` for the menus: `/tools` (weather, ping, calculator and so on), `/games`, and `/mail` and `/wiki` when switched on. `/mail` or `/wiki` sent on its own explains how to use it. `/help name` (for example `/help calc`) gives a one-line description of a command.
+- Admin commands (`/announce`, `/say`, `/stats`, `/reboot`) are listed by `/admin`. Only nodes in `--admin` see it in `/help` or get an answer from it, and `/help say` from anyone else answers `Unknown /say`.
 
 ## Running the bridge
 
@@ -130,7 +130,7 @@ Only one program can hold the node's USB serial port at a time. The script recon
 
 ## Adding commands
 
-Write a function that takes the config and a context dict (`ctx["sender"]` is the caller's node ID, `ctx["pos"]` is their `(lat, lon)` or `None`, and `ctx["packet"]`, `ctx["iface"]` and `ctx["my_id"]` give the raw packet, the Meshtastic interface and this node's ID) and returns a reply string, and register it. The optional `info` text is what `/help name` shows (if omitted, the function's docstring is used), `admin=True` restricts the command to `--admin` nodes, and `game=True` lists it under `/games` instead of `/help`:
+Write a function that takes the config and a context dict (`ctx["sender"]` is the caller's node ID, `ctx["pos"]` is their `(lat, lon)` or `None`, and `ctx["packet"]`, `ctx["iface"]` and `ctx["my_id"]` give the raw packet, the Meshtastic interface and this node's ID) and returns a reply string, and register it. The optional `info` text is what `/help name` shows (if omitted, the function's docstring is used), `admin=True` restricts the command to `--admin` nodes, and `game=True` lists it under `/games`. Otherwise it appears under `/tools`:
 
 ```python
 @command("uptime", info="How long the PC has been up")
