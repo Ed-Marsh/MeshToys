@@ -638,9 +638,8 @@ class Bridge:
                     log.debug("Greeter: not greeting %s (%s)", sender, why)
                 return
             user = (entry or {}).get("user") or {}
-            text = (self.cfg.greet.replace("{id}", self.my_id)
-                                  .replace("{short}", self.my_short or self.my_id)
-                                  .replace("{name}", user.get("shortName") or "there"))
+            text = greeter_mod.render(self.cfg.greet, entry, self.my_id, self.my_short,
+                                      self.my_long, MAX_REPLY_BYTES)
             self.greeter.mark(sender)
             log.info("Greeter: greeting new node %s (%s)", sender, user.get("shortName"))
             self.jobs.put((sender, GREET, text, packet))
@@ -813,8 +812,9 @@ def build_parser():
                          "short name and {id} with its ID")
     ap.add_argument("--greet", default=None, metavar="TEXT",
                     help="send this text once, as a direct message, to each new node that "
-                         "announces itself (only when its public key is known). {name} is the "
-                         "new node's short name, {short} this node's short name, {id} its ID. "
+                         "announces itself (only when its public key is known). {name}/{longname} are "
+                         "the new node's short/long name, {short}/{myname} this node's, {id} this "
+                         "node's ID. Long names become short ones if the text would not fit. "
                          "Off unless given. On the first run the nodes already known are not greeted")
     ap.add_argument("--greet-max-hops", type=int, default=greeter_mod.DEFAULT_MAX_HOPS,
                     metavar="N", help="only greet nodes at most this many hops away (default 3); "
