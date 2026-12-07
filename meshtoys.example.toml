@@ -21,11 +21,12 @@ admin = ["!b3725444"]       # may run /announce, /say, /stats, /reboot
 # near-km = 2.0             # callers this close to the base count as "at home"
 
 # --- Announcements and greeting -----------------------------------------------
-# {name} long name, {short} short name, {id} node ID
+# In announce: {name} long name, {short} short name, {id} node ID (all this node's)
 announce = "{short}: DM me /help or play games with /trek or /zork or /adventure"
 # announce-channel = 0      # channel index for public sends
-# Greet each new node once by DM. In this text {name} is the NEW node's short name.
-# greet = "Welcome {name}! I'm {short}, a bot. DM me /help"
+# Greet each new node once by DM. In this text {name}/{longname} are the NEW node's
+# short/long name, {short}/{myname} this node's, {id} this node's ID.
+# greet = "Hi {longname} this is the {myname} system sending you a one off welcome message. If you want to see what I can do, simply send a direct message of /help"
 # greet-max-hops = 3        # only greet nodes at most this many hops away
 # greet-gap = 30.0          # minimum seconds between greetings
 # greet-file = "greeted.json"

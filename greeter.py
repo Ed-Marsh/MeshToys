@@ -20,12 +20,34 @@ What it cannot check is whether the new node holds *our* public key.
 import json
 import logging
 import os
+import re
 import time
 
 log = logging.getLogger("mesh_bridge.greeter")
 
 DEFAULT_MAX_HOPS = 3
 DEFAULT_GAP_S = 30.0
+PLACEHOLDER_RE = re.compile(r"\{(name|longname|short|myname|id)\}")
+
+
+def render(template, entry, my_id, my_short, my_long, limit):
+    """Fill in the greeting for the node described by entry. If the result is over
+    limit bytes, {longname} and {myname} use the short names instead."""
+    user = (entry or {}).get("user") or {}
+    short = my_short or my_id
+    values = {"id": my_id, "short": short, "myname": my_long or short,
+              "name": user.get("shortName") or "there"}
+    values["longname"] = user.get("longName") or values["name"]
+
+    def fill():
+        # One pass, so a placeholder inside a node's own name is left as it is.
+        return PLACEHOLDER_RE.sub(lambda m: values[m.group(1)], template)
+
+    text = fill()
+    if len(text.encode("utf-8")) > limit:
+        values.update(longname=values["name"], myname=short)
+        text = fill()
+    return text
 
 
 class Greeter:

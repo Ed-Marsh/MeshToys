@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 import trek
-from greeter import Greeter
+from greeter import Greeter, render
 from tests.test_stats import Clock
 from tests.test_zork import import_bridge
 
@@ -81,6 +81,31 @@ class GreeterTests(unittest.TestCase):
         g = Greeter(self.path, clock=self.clock)
         self.assertTrue(g.first_run)
         self.assertTrue(os.path.exists(self.path + ".bad"))
+
+
+class RenderTests(unittest.TestCase):
+    def render(self, template, user, my_long="Mesh Base", limit=200):
+        return render(template, {"user": user}, "!me", "MTOY", my_long, limit)
+
+    def test_long_and_short_placeholders(self):
+        self.assertEqual(
+            self.render("{longname}|{name}|{myname}|{short}|{id}",
+                        {"longName": "Dave T-Beam", "shortName": "DAVE"}),
+            "Dave T-Beam|DAVE|Mesh Base|MTOY|!me")
+
+    def test_missing_names_fall_back(self):
+        self.assertEqual(self.render("{longname}", {"shortName": "DAVE"}), "DAVE")
+        self.assertEqual(self.render("{longname} {name}", {}), "there there")
+        self.assertEqual(self.render("{myname}", {}, my_long=None), "MTOY")
+
+    def test_over_limit_uses_short_names_counting_bytes(self):
+        user = {"longName": "é" * 10, "shortName": "DAVE"}    # 20 bytes, 10 chars
+        template = "{longname} {myname} /help"                # 36 bytes filled
+        self.assertEqual(self.render(template, user, limit=36), "é" * 10 + " Mesh Base /help")
+        self.assertEqual(self.render(template, user, limit=35), "DAVE MTOY /help")
+
+    def test_placeholder_inside_a_name_is_not_expanded(self):
+        self.assertEqual(self.render("{longname}", {"longName": "{myname}"}), "{myname}")
 
 
 class BridgeGreetTests(unittest.TestCase):
