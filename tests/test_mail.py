@@ -116,6 +116,14 @@ class StoreTests(TempCase):
         self.assertEqual((s.get(n)["state"], s.get(n)["text"]), ("delivered", ""))
         self.assertEqual(s.queued(), [])
 
+    def test_cleared_text_is_not_left_in_the_file(self):
+        s = self.open()
+        n = self.add(s, text="very private words")
+        s.finish(n, "delivered")
+        s.close()
+        with open(self.path, "rb") as fh:
+            self.assertNotIn(b"very private words", fh.read())
+
     def test_expiry_returns_each_message_once(self):
         s = self.open()
         n = self.add(s, ttl=100)

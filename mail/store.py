@@ -49,6 +49,7 @@ class Store:
         try:
             self.db = sqlite3.connect(path, check_same_thread=False)
             self.db.row_factory = sqlite3.Row
+            self.db.execute("PRAGMA secure_delete = ON")    # overwrite cleared mail
             self._setup()
         except (sqlite3.Error, MailError) as e:
             self.close()

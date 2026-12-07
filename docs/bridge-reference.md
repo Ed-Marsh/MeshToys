@@ -50,6 +50,13 @@ Options (any of them can also go in the [settings file](#settings-file)):
 - `--wiki`: switch on `/wiki` and `/more`. Off by default. See [Offline Wikipedia](#offline-wikipedia).
 - `--wiki-zim FILE ...`: the ZIM files `/wiki` reads, searched in this order. Relative names are next to the script.
 - `--wiki-max-chunks N`: most messages for one `/wiki` or `/more` reply. Default 3.
+- `--mail`: switch on `/mail`, `/reply` and `/inbox`. Off by default. See [Mail](#mail).
+- `--mail-delivery push|notify`: `push` (default) sends mail as soon as the node is heard; `notify` only says it is waiting.
+- `--mail-push-max N`: with `push`, if more than this many are waiting, send one line about them instead. Default 3.
+- `--mail-expiry-days DAYS`: drop undelivered mail after this long. Default 7.
+- `--mail-max-per-node N`: most messages waiting for one node. Default 5.
+- `--mail-send-interval SECS`: minimum time between messages queued by one node. Default 30. Admin nodes get no exemption from this or the cap.
+- `--mail-file FILE`: the mail database. Default `mail.db` next to the script (ignored by git).
 - `--log-file PATH`: also append the log to a file.
 - `-v`: verbose logging.
 
@@ -91,8 +98,29 @@ Files are searched in the order listed, so put a specialist one first. If `wiki`
 
 - A topic has to match an article title or one of Wikipedia's alternative names for it, ignoring capitals. Otherwise you get up to 3 similar titles, or `No article found`. There is no spelling correction and no search of the article text.
 - A long introduction takes several `/more` replies. `/more` is forgotten after `--session-idle-min` minutes or a new `/wiki`.
-- Like other commands, `/wiki` cannot be used while you are in a game.
+- Like most commands, `/wiki` cannot be used while you are in a game.
 - The text is Wikipedia's, under the [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) licence. The first message of each article says it came from Wikipedia.
+
+## Mail
+
+Leave a message for a node that is out of range or switched off. The bridge holds it and sends it by direct message when it next hears that node. Switch it on with `mail = true` in `meshtoys.toml`, or `--mail`.
+
+**Privacy.** Direct messages are encrypted over the air, but **mail is stored in plain text on the machine running the bridge, so whoever runs it can read it.** Tell your users. A message's text is cleared from the database once it is delivered, cancelled or expired, and is not written to the log. The exception is `-v`: verbose logging records every packet, mail included.
+
+| Command | What it does |
+|---|---|
+| `/mail node message` | Queue a message. `node` is a short name, long name or `!id` from the bridge node's list, ignoring capitals. If several match you are shown up to 3 and asked for the `!id` |
+| `/mail cancel` | List your waiting messages. `/mail cancel 3` cancels number 3 |
+| `/mail off`, `/mail on` | Refuse mail, or accept it again. Mail already waiting is held while off |
+| `/reply message` | Mail whoever last mailed you |
+| `/inbox` | Send me my waiting mail now |
+
+- These work only as direct messages, and also while you are in a game.
+- Mail arrives as `From EDMA: text`. The name is the sender's short name, or `!id`, taken from the packet itself.
+- A message may be up to 200 bytes less the `From name: ` prefix. Longer ones are refused with the maximum, never cut.
+- **Delivery.** A message counts as delivered only when the recipient's own node acknowledges it. The sender is then told, and is also told if it expires undelivered.
+- **Retries.** After 1 minute, then 10 minutes, then the next time the node is heard (at most every 10 minutes). One mail message is in the air at a time. If an acknowledgment is lost, the recipient can get the same message twice.
+- **Keys.** The bridge's node needs the recipient's public key. Without it the mail is queued, the sender is told, and nothing is sent until the key arrives. A node that has been away a long time may have dropped out of the bridge node's list and has to be heard again. See [Troubleshooting](troubleshooting.md).
 
 ## Node setup for WiFi
 
